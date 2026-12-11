@@ -1,0 +1,37 @@
+name: Publish verified Windows installer
+on:
+  push:
+    branches: [main]
+    paths:
+      - Napon-Preview-Windows-x64-Setup.exe
+      - Napon-Preview-Windows-x64-Setup.exe.sha256
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - name: Check the installer against the Windows build
+        run: |
+          sha256sum --check --strict Napon-Preview-Windows-x64-Setup.exe.sha256
+          test "$(head -c 2 Napon-Preview-Windows-x64-Setup.exe)" = MZ
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v0.1.22
+          INSTALLER: Napon-Preview-Windows-x64-Setup.exe
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release download "$RELEASE_TAG" --pattern "$INSTALLER" --dir "$RUNNER_TEMP"
+            cmp "$INSTALLER" "$RUNNER_TEMP/$INSTALLER"
+          else
+            gh release create "$RELEASE_TAG" "$INSTALLER" --target "$GITHUB_SHA" --prerelease \
+              --title "Napon 0.1.22 for Windows x64" \
+              --notes "Windows x64 preview installer. This preview is unsigned."
+          fi
