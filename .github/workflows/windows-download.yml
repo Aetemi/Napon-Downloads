@@ -24,7 +24,7 @@ jobs:
       - name: Publish preview
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: v0.1.24
+          RELEASE_TAG: v0.1.25
           INSTALLER: Napon-Preview-Windows-x64-Setup.exe
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -32,6 +32,6 @@ jobs:
             cmp "$INSTALLER" "$RUNNER_TEMP/$INSTALLER"
           else
             gh release create "$RELEASE_TAG" "$INSTALLER" --target "$GITHUB_SHA" --prerelease \
-              --title "Napon 0.1.24 for Windows x64" \
+              --title "Napon 0.1.25 for Windows x64" \
               --notes "Windows x64 preview installer. This preview is unsigned."
           fi
