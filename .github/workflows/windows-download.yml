@@ -12,11 +12,24 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: v0.1.31
+      INSTALLER: Napon-Preview-Windows-x64-Setup.exe
     steps:
       - uses: actions/checkout@v4
         with:
-          lfs: true
-          persist-credentials: false
+          lfs: false
+      - name: Restore the tested installer
+        run: |
+          if ! git lfs pull --include="$INSTALLER" || ! sha256sum --check --strict "$INSTALLER.sha256"; then
+            version="${RELEASE_TAG#v}"
+            curl --fail --location --retry 3 --silent --show-error \
+              "https://napon-windows-downloads.pages.dev/Napon-${version}-Windows-x64-Setup.exe" --output "$INSTALLER"
+            sha256sum --check --strict "$INSTALLER.sha256"
+            git lfs clean -- "$INSTALLER" < "$INSTALLER" > "$RUNNER_TEMP/installer.pointer"
+            git cat-file blob "HEAD:$INSTALLER" | cmp - "$RUNNER_TEMP/installer.pointer"
+            git lfs push --object-id origin "$(cut -d ' ' -f 1 "$INSTALLER.sha256")"
+          fi
       - name: Check the installer against the Windows build
         run: |
           sha256sum --check --strict Napon-Preview-Windows-x64-Setup.exe.sha256
@@ -24,14 +37,12 @@ jobs:
       - name: Publish preview
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: v0.1.30
-          INSTALLER: Napon-Preview-Windows-x64-Setup.exe
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release download "$RELEASE_TAG" --pattern "$INSTALLER" --dir "$RUNNER_TEMP"
             cmp "$INSTALLER" "$RUNNER_TEMP/$INSTALLER"
           else
             gh release create "$RELEASE_TAG" "$INSTALLER" --target "$GITHUB_SHA" --prerelease \
-              --title "Napon 0.1.30 for Windows x64" \
+              --title "Napon 0.1.31 for Windows x64" \
               --notes "Windows x64 preview installer. This preview is unsigned."
           fi
